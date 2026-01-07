@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Zombie Cats Bicycle Club</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css" />
+    
+    <style>
+        /* --- ZOMBIE CATS BICYCLE CLUB STYLING v3 --- */
+        :root {
+            --bg-color: #050505;
+            --text-color: #e0e0e0;
+            --accent-orange: #ff7700;
+            --accent-danger: #d90000;
+            --panel-bg: #141414;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0; display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+        }
+
+        /* Header met nieuw Logo */
+        header {
+            background: linear-gradient(to bottom, #1f1f1f, #0a0a0a);
+            border-bottom: 2px solid var(--accent-orange);
+            padding: 10px 15px;
+            display: flex; align-items: center; justify-content: center;
+            z-index: 1000; box-shadow: 0 5px 20px rgba(0,0,0,0.9);
+        }
+        
+        .brand-icon {
+            width: 40px; height: 40px; margin-right: 15px;
+            fill: var(--accent-orange);
+            filter: drop-shadow(0 0 5px rgba(255, 119, 0, 0.6));
+        }
+
+        .brand-text h1 {
+            margin: 0; font-size: 1.1rem; text-transform: uppercase; 
+            color: #fff; letter-spacing: 1px; font-weight: 900;
+            line-height: 1.1;
+        }
+        .brand-text span { color: var(--accent-orange); }
+        .subtitle { font-size: 0.65rem; color: #888; letter-spacing: 2px; margin-top: 2px;}
+
+        /* Main Container */
+        #main-container { flex: 1; position: relative; overflow: hidden; }
+        .screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; background-color: var(--bg-color);
+            transition: transform 0.3s ease-in-out; z-index: 1;
+        }
+        .screen.hidden { transform: translateX(100%); z-index: 0; }
+        .screen.active { transform: translateX(0); }
+
+        /* Knoppen & UI */
+        .btn-back {
+            position: absolute; top: 20px; left: 20px;
+            background: #333; color: var(--accent-orange);
+            width: 40px; height: 40px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.5rem; border: 2px solid var(--accent-orange);
+            cursor: pointer; z-index: 10;
+        }
+
+        .content-pad { padding: 30px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; }
+
+        .btn-tactical {
+            width: 100%; max-width: 320px; padding: 20px; margin: 10px 0;
+            font-size: 1rem; font-weight: bold; border: none; cursor: pointer;
+            text-transform: uppercase; font-family: inherit;
+            clip-path: polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px);
+            display: flex; align-items: center; justify-content: flex-start;
+            border-left: 5px solid #555; position: relative;
+        }
+        .btn-kot { background: #992222; color: white; border-color: #ff0000; }
+        .btn-kapel { background: #b36b00; color: black; border-color: #ffaa00; }
+        .btn-login { background: var(--accent-orange); color: black; justify-content: center; border: none;}
+        .btn-icon { font-size: 2rem; margin-right: 15px; }
+
+        /* Kaart & Layer Control */
+        #map { width: 100%; height: 100%; background: #000; }
+
+        .map-layer-control {
+            position: absolute; top: 10px; right: 10px; z-index: 900;
+            background: rgba(0,0,0,0.8); border: 1px solid var(--accent-orange);
+            padding: 10px; border-radius: 5px;
+        }
+        .layer-switch {
+            display: flex; align-items: center; color: var(--accent-orange); font-size: 0.8rem; font-weight: bold; cursor: pointer;
+        }
+        .layer-switch input { margin-right: 8px; accent-color: var(--accent-orange); transform: scale(1.5); }
+
+        /* Popup & Stamp */
+        .leaflet-popup-content-wrapper {
+            background: var(--panel-bg); color: var(--text-color);
+            border: 2px solid var(--accent-orange); border-radius: 0; font-family: 'Courier New', monospace;
+        }
+        .leaflet-popup-tip { background: var(--accent-orange); }
+        .custom-popup { text-align: center; }
+        .custom-popup h3 { margin: 0 0 5px 0; color: var(--accent-orange); border-bottom: 1px dashed #555; }
+        
+        .stamp-btn {
+            background: #333; color: white; border: 1px solid white; padding: 5px 10px; margin-top: 10px; cursor: pointer; font-family: inherit; font-size: 0.7rem; text-transform: uppercase;
+        }
+        
+        .approved-stamp {
+            display: none; /* Standaard verborgen */
+            margin-top: 10px;
+            border: 3px solid var(--accent-danger);
+            color: var(--accent-danger);
+            font-size: 1.2rem; font-weight: 900;
+            padding: 5px; text-transform: uppercase;
+            transform: rotate(-10deg);
+            background: rgba(255,0,0,0.1);
+            letter-spacing: 2px;
+        }
+
+        /* Marker Clusters Styling (De bolletjes) */
+        .marker-cluster-small, .marker-cluster-medium, .marker-cluster-large {
+            background-color: rgba(255, 119, 0, 0.6); /* Oranje gloed */
+        }
+        .marker-cluster div {
+            background-color: rgba(0, 0, 0, 0.8);
+            color: var(--accent-orange);
+            font-weight: bold;
+            font-family: 'Courier New';
+            border: 1px solid var(--accent-orange);
+            border-radius: 50%;
+        }
+
+        /* Footer Nav */
+        .bottom-nav {
+            display: flex; background: var(--panel-bg); border-top: 2px solid #333; height: 60px; z-index: 1000;
+        }
+        .nav-item {
+            flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; color: #666; font-size: 0.75rem; font-weight: bold;
+        }
+        .nav-item.active { color: var(--accent-orange); background: #1a1a1a; border-top: 3px solid var(--accent-orange); margin-top: -2px;}
+        .nav-icon { font-size: 1.4rem; margin-bottom: 2px; }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <svg class="brand-icon" viewBox="0 0 100 100">
+            <path d="M20,30 L10,10 L40,15 L50,5 L60,15 L90,10 L80,30 C90,40 95,60 90,80 C85,95 60,100 50,100 C40,100 15,95 10,80 C5,60 10,40 20,30 Z" fill="currentColor"/>
+            <circle cx="35" cy="55" r="8" fill="#000"/> <circle cx="65" cy="55" r="8" fill="#000"/> <path d="M45,75 L50,80 L55,75" stroke="#000" stroke-width="3" fill="none"/> <path d="M20,60 L5,55 M20,65 L5,70 M80,60 L95,55 M80,65 L95,70" stroke="#000" stroke-width="2"/> <path d="M30,45 L40,50" stroke="#000" stroke-width="2"/> </svg>
+        <div class="brand-text">
+            <h1>Zombie Cats<span>.</span></h1>
+            <h1>Bicycle Club</h1>
+            <div class="subtitle">IEPER CHAPTER // EST. 2024</div>
+        </div>
+    </header>
+
+    <div id="main-container">
+        
+        <div id="map-screen" class="screen active">
+            <div class="map-layer-control">
+                <label class="layer-switch">
+                    <input type="checkbox" id="cafe-toggle" checked onchange="toggleCafes()">
+                    SHOW ALL CAFÉS (INTEL)
+                </label>
+            </div>
+            <div id="map"></div>
+        </div>
+
+        <div id="login-screen" class="screen hidden">
+            <div class="btn-back" onclick="switchTab('map')">✖</div>
+            <div class="content-pad">
+                <div style="font-size: 4rem;">🛑</div>
+                <h2 style="color: var(--accent-danger);">RESTRICTED AREA</h2>
+                <p>Toevoegen van targets enkel voor leden.</p>
+                <div style="border:1px dashed #555; padding:15px; margin:20px 0; font-style:italic; font-size:0.9rem;">
+                    "We love Bicycles and Beer!! And lots of both..."
+                </div>
+                <button class="btn-tactical btn-login" onclick="fakeLogin()">INLOGGEN MEMBER</button>
+            </div>
+        </div>
+
+        <div id="dashboard-screen" class="screen hidden">
+            <div class="btn-back" onclick="switchTab('map')">✖</div>
+            <div class="content-pad">
+                <h2 style="color: var(--accent-orange);">NIEUW TARGET</h2>
+                
+                <button class="btn-tactical btn-kot" onclick="fakeUpload('KOT')">
+                    <div class="btn-icon">🏚️💥</div>
+                    <div>Lelijk Kot<br><small style="font-weight:normal; opacity:0.8;">Burned House Style</small></div>
+                </button>
+                
+                <button class="btn-tactical btn-kapel" onclick="fakeUpload('KAPEL')">
+                     <div class="btn-icon">⛪🚲</div>
+                    <div>Lelijk Kapelletje<br><small style="font-weight:normal; opacity:0.8;">Holy Bike Style</small></div>
+                </button>
+
+                <div id="status-msg" style="margin-top:30px; color: #00ff00; font-weight:bold;"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <nav class="bottom-nav">
+        <div class="nav-item active" id="nav-map" onclick="switchTab('map')">
+            <div class="nav-icon">🗺️</div>KAART
+        </div>
+        <div class="nav-item" id="nav-upload" onclick="handleUploadClick()">
+            <div class="nav-icon">📸</div>TOEVOEGEN
+        </div>
+    </nav>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+    
+    <script>
+        let isLoggedIn = false;
+        let map, cafesLayer;
+
+        window.onload = function() { initMap(); };
+
+        function initMap() {
+            map = L.map('map', {zoomControl: false}).setView([50.851, 2.885], 14);
+            L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+            // 1. Outlaw Map Style
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; CARTO', maxZoom: 19
+            }).addTo(map);
+
+            // 2. Custom Icons
+            const createIcon = (emoji, bg) => L.divIcon({
+                html: `<div style="background:${bg}; width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px; border:2px solid white;">${emoji}</div>`,
+                className: '', iconSize: [30, 30]
+            });
+
+            // 3. Targets (Vaste markers)
+            L.marker([50.856, 2.892], {icon: createIcon('🏚️', '#992222')}).addTo(map)
+                .bindPopup(createPopupContent('KOT NOORD', 'Kevin', 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/Distribution_substation_in_Vienna.jpg/320px-Distribution_substation_in_Vienna.jpg'));
+
+            L.marker([50.848, 2.879], {icon: createIcon('⛪', '#b36b00')}).addTo(map)
+                .bindPopup(createPopupContent('KAPEL ZUID', 'Prez', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Kapel_Onze-Lieve-Vrouw_van_Toevlucht_Rillaar.jpg/320px-Kapel_Onze-Lieve-Vrouw_van_Toevlucht_Rillaar.jpg'));
+
+            // 4. De Cafés (Met CLUSTERING)
+            cafesLayer = L.markerClusterGroup({
+                showCoverageOnHover: false,
+                maxClusterRadius: 40 // Kleine radius zodat ze snel splitsen
+            });
+
+            // Genereer fake cafés rond Ieper
+            const cafes = [
+                {lat: 50.851, lng: 2.885, name: "Basecamp 't Markt"},
+                {lat: 50.852, lng: 2.886, name: "Café De Vage Belofte"},
+                {lat: 50.850, lng: 2.884, name: "In 't Klein Stadhuis"},
+                {lat: 50.853, lng: 2.888, name: "De Kater"},
+                {lat: 50.849, lng: 2.882, name: "Bierhuis De Zombie"},
+                {lat: 50.855, lng: 2.890, name: "Café Terminus"},
+                {lat: 50.845, lng: 2.875, name: "De Dorstige Kat"},
+                {lat: 50.860, lng: 2.900, name: "Café de Vauban"},
+                {lat: 50.840, lng: 2.860, name: "Stopplaats 12"}
+            ];
+
+            cafes.forEach((cafe, index) => {
+                const marker = L.marker([cafe.lat, cafe.lng], {icon: createIcon('🍺', '#ff7700')});
+                // Uniek ID voor de stempel knop
+                marker.bindPopup(`
+                    <div class="custom-popup" id="popup-${index}">
+                        <h3>${cafe.name}</h3>
+                        <p>Locatie Intel: Verified</p>
+                        <button class="stamp-btn" onclick="addStamp('popup-${index}')">GIVE ZOMBIE STAMP</button>
+                        <div class="approved-stamp">APPROVED<br>BY ZOMBIE CATS</div>
+                    </div>
+                `);
+                cafesLayer.addLayer(marker);
+            });
+
+            map.addLayer(cafesLayer);
+        }
+
+        // FUNCTIES
+        function createPopupContent(title, user, img) {
+            return `<div class="custom-popup"><h3>${title}</h3><small>Intel: ${user}</small><br><img src="${img}" style="width:100%; border:1px solid #333; margin-top:5px;"></div>`;
+        }
+
+        function toggleCafes() {
+            const checkBox = document.getElementById('cafe-toggle');
+            if(checkBox.checked) {
+                map.addLayer(cafesLayer);
+            } else {
+                map.removeLayer(cafesLayer);
+            }
+        }
+
+        // De "Stamp of Approval" logica
+        window.addStamp = function(id) {
+            const popup = document.getElementById(id);
+            if(popup) {
+                // Verberg knop, toon stempel
+                popup.querySelector('.stamp-btn').style.display = 'none';
+                popup.querySelector('.approved-stamp').style.display = 'block';
+            }
+        };
+
+        // Navigatie & Fake Login (Zelfde als v2)
+        function switchTab(screen) {
+            document.querySelectorAll('.screen').forEach(s => { s.classList.remove('active'); s.classList.add('hidden'); });
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            
+            if(screen === 'map') {
+                document.getElementById('map-screen').classList.remove('hidden');
+                document.getElementById('map-screen').classList.add('active');
+                document.getElementById('nav-map').classList.add('active');
+                setTimeout(() => map.invalidateSize(), 300);
+            } else if (screen === 'dashboard') {
+                document.getElementById('dashboard-screen').classList.remove('hidden');
+                document.getElementById('dashboard-screen').classList.add('active');
+                document.getElementById('nav-upload').classList.add('active');
+            } else if (screen === 'login') {
+                document.getElementById('login-screen').classList.remove('hidden');
+                document.getElementById('login-screen').classList.add('active');
+                document.getElementById('nav-upload').classList.add('active');
+            }
+        }
+
+        function handleUploadClick() { isLoggedIn ? switchTab('dashboard') : switchTab('login'); }
+        
+        function fakeLogin() {
+            const btn = document.querySelector('.btn-login');
+            btn.innerHTML = "ACCESS GRANTED"; btn.style.backgroundColor = "#00ff00";
+            setTimeout(() => { isLoggedIn = true; switchTab('dashboard'); btn.innerHTML = "INLOGGEN MEMBER"; btn.style.backgroundColor = ""; }, 1000);
+        }
+
+        function fakeUpload(type) {
+            const msg = document.getElementById('status-msg');
+            msg.innerHTML = "UPLOADING TO SERVER...";
+            setTimeout(() => { msg.innerHTML = "✅ TARGET SECURED"; setTimeout(() => { msg.innerHTML = ""; switchTab('map'); }, 1500); }, 1500);
+        }
+    </script>
+</body>
+</html>
